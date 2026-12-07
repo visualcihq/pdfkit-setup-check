@@ -1,0 +1,39 @@
+# Runs the visual tests and saves the PDFs they make. The VisualCI workflow
+# sends them to VisualCI, which renders each page, compares it with the
+# approved version and shows what changed for review. This workflow has no
+# secrets, so it runs the same for pull requests from forks.
+name: VisualCI PDFs
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pdfs:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - name: Install dependencies
+        run: yarn --frozen-lockfile
+      # The Lint and Test workflow fails on a page that differs from its
+      # snapshot; here every PDF is saved either way, so the change can be
+      # reviewed.
+      - name: Run visual tests
+        env:
+          VISUALCI_OUT: ${{ github.workspace }}/visualci-out
+        run: npm run test:visual || true
+      - name: Save the PDFs
+        uses: actions/upload-artifact@v4
+        with:
+          name: visualci
+          path: visualci-out
+          if-no-files-found: error
